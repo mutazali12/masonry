@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حاسبة تحليل الجدران الإنشائية</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            direction: rtl; /* لضمان عرض النص بالعربية من اليمين لليسار */
+            text-align: right;
+        }
+        .container {
+            max-width: 800px;
+            margin: 50px auto;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        .input-group {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            flex-basis: 60%;
+        }
+        input, select {
+            width: 35%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            text-align: right;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 20px;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        #results {
+            margin-top: 30px;
+            padding: 20px;
+            border-top: 2px dashed #ddd;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dotted #eee;
+        }
+        .result-item span:first-child {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .error {
+            color: #e74c3c;
+            background-color: #fceae9;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏛️ حاسبة تحليل الجدران الإنشائية</h1>
+    <div id="error-message" class="error"></div>
+
+    <form id="wall-form">
+        <h2>أبعاد الجدار</h2>
+        <div class="input-group">
+            <label for="height">ارتفاع الجدار (h) [متر]:</label>
+            <input type="number" id="height" step="0.01" min="0.1" required value="2.8">
+        </div>
+        <div class="input-group">
+            <label for="thickness">سُمك الجدار (t) [متر]:</label>
+            <input type="number" id="thickness" step="0.01" min="0.05" required value="0.2">
+        </div>
+        <div class="input-group">
+            <label for="length">طول الجدار الحامل (L) [متر]:</label>
+            <input type="number" id="length" step="0.1" min="0.1" required value="3.0">
+        </div>
+
+        <hr style="margin: 25px 0;">
+
+        <h2>خصائص المادة (المباني)</h2>
+        <div class="input-group">
+            <label for="f_prime_m">إجهاد الضغط المحدد للمباني (f'm) [MPa]:</label>
+            <input type="number" id="f_prime_m" step="0.1" min="1.0" required value="8.0">
+        </div>
+        <div class="input-group">
+            <label for="em">معامل المرونة (Em) [MPa]:</label>
+            <input type="number" id="em" step="100" min="1000" required value="8000">
+        </div>
+        <div class="input-group">
+            <label for="phi">عامل تخفيض القوة (φ):</label>
+            <input type="number" id="phi" step="0.01" min="0.6" max="1.0" required value="0.70">
+        </div>
+        <div class="input-group">
+            <label for="shear_factor">عامل إجهاد القص الأولي (Vo Factor):</label>
+            <input type="number" id="shear_factor" step="0.01" min="0.05" max="0.3" required value="0.15">
+        </div>
+        
+        <button type="submit" id="calculate-btn">حساب الحمولة والقص</button>
+    </form>
+
+    <div id="results">
+        <h2>✅ نتائج التحليل</h2>
+        <div class="result-item"><span>نسبة النحافة (h/t):</span> <span id="res-slenderness">--</span></div>
+        <div class="result-item"><span>عامل تخفيض النحافة (Cs):</span> <span id="res-slender-reduction">--</span></div>
+        <div class="result-item"><span>المساحة المقطعية الفعالة (m²):</span> <span id="res-area">--</span></div>
+        <hr>
+        <div class="result-item"><span>**قوة الضغط الاسمية (Pn) [kN]:**</span> <span id="res-nominal-load">--</span></div>
+        <div class="result-item"><span>**الحمولة القصوى المصممة (P_max) [kN]:**</span> <span id="res-factored-load">--</span></div>
+        <div class="result-item"><span>**قوة القص الاسمية (Vn) [kN]:**</span> <span id="res-shear-strength">--</span></div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('wall-form').addEventListener('submit', function(event) {
+        event.preventDefault();
+        
+        const API_URL = "YOUR_RENDER_API_URL"; // 👈 **غيّر هذا إلى رابط API الفعلي**
+
+        // جمع البيانات من النموذج
+        const data = {
+            wall_height_m: parseFloat(document.getElementById('height').value),
+            wall_thickness_m: parseFloat(document.getElementById('thickness').value),
+            wall_length_m: parseFloat(document.getElementById('length').value),
+            f_prime_m_mpa: parseFloat(document.getElementById('f_prime_m').value),
+            shear_stress_factor: parseFloat(document.getElementById('shear_factor').value),
+            strength_reduction_factor_phi: parseFloat(document.getElementById('phi').value),
+            modulus_of_elasticity_mpa: parseFloat(document.getElementById('em').value)
+        };
+
+        const calculateBtn = document.getElementById('calculate-btn');
+        const errorMessage = document.getElementById('error-message');
+        errorMessage.style.display = 'none';
+        calculateBtn.textContent = '... جاري الحساب';
+        calculateBtn.disabled = true;
+
+        // إرسال البيانات إلى الواجهة الخلفية (FastAPI)
+        fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (!response.ok) {
+                // التعامل مع أخطاء الخادم
+                throw new Error(`خطأ في الخادم (الكود: ${response.status}). تأكد من أن الـ API يعمل.`);
+            }
+            return response.json();
+        })
+        .then(results => {
+            // عرض النتائج
+            document.getElementById('res-slenderness').textContent = results.slenderness_ratio.toFixed(2);
+            document.getElementById('res-slender-reduction').textContent = results.slenderness_reduction_factor.toFixed(3);
+            document.getElementById('res-area').textContent = results.effective_area_sqm.toFixed(3);
+            document.getElementById('res-nominal-load').textContent = results.nominal_compressive_strength_kn.toFixed(2);
+            document.getElementById('res-factored-load').textContent = results.max_factored_load_kn.toFixed(2);
+            document.getElementById('res-shear-strength').textContent = results.nominal_shear_strength_kn.toFixed(2);
+
+            calculateBtn.textContent = 'حساب الحمولة والقص';
+            calculateBtn.disabled = false;
+        })
+        .catch(error => {
+            console.error('Fetch Error:', error);
+            errorMessage.textContent = `فشل الاتصال بالخادم: ${error.message}`;
+            errorMessage.style.display = 'block';
+            calculateBtn.textContent = 'حساب الحمولة والقص';
+            calculateBtn.disabled = false;
+        });
+    });
+</script>
+
+</body>
+</html>
